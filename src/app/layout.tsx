@@ -4,6 +4,7 @@ import "./globals.css";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import ScrollObserver from "@/components/ScrollObserver";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { Analytics } from "@vercel/analytics/next";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -30,6 +31,7 @@ export default function RootLayout({
       <body className={`${poppins.className} font-sans`}>
         <AuthProvider>
           {children}
+          <Analytics />
         </AuthProvider>
         <WhatsAppFloat />
         <ScrollObserver />
