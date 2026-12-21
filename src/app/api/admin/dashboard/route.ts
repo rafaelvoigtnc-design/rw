@@ -177,12 +177,51 @@ export async function GET(request: Request) {
         })
         .reduce((sum, t) => sum + (t.valor || 0), 0);
 
+      const locacoesMes = locacoes.filter((l:any)=>!cancelada(l) && new Date(l.data_evento)>=dataMes && new Date(l.data_evento)<=new Date(proximoMes.getFullYear(),proximoMes.getMonth(),proximoMes.getDate(),23,59,59,999));
       dadosGrafico.push({
         mes: mesStr,
         entradas: entradasMes,
         gastos: gastosMes,
+        locacoes: locacoesMes.length,
+        lucro: entradasMes - gastosMes - locacoesMes.reduce((sum:number,l:any)=>sum+(Number(l.cuidador_valor)||0),0),
       });
     }
+
+
+    // ===== Upgrade dashboard: top brinquedos, agenda, comparativo, a receber, semana =====
+    const validas = locacoes.filter((l:any)=>!cancelada(l));
+    const itensSnap = await getDocs(collection(db,'locacao_itens'));
+    const nomeBrinquedo = new Map(brinquedos.map((b:any)=>[b.id,b.nome||'Brinquedo']));
+    const idsValidasPeriodo = new Set(locacoesFiltradas.map((l:any)=>l.id));
+    const contagem = new Map<string,number>();
+    itensSnap.docs.forEach(d=>{ const it:any=d.data(); if(!idsValidasPeriodo.has(it.locacao_id)) return;
+      const nome = it.brinquedo_nome || nomeBrinquedo.get(it.brinquedo_id) || 'Brinquedo não informado';
+      contagem.set(nome,(contagem.get(nome)||0)+(Number(it.quantidade)||1)); });
+    const topBrinquedos = [...contagem.entries()].map(([nome,vezes])=>({nome,vezes})).sort((a,b)=>b.vezes-a.vezes).slice(0,6);
+
+    const hojeIni = new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
+    const em7 = new Date(hojeIni); em7.setDate(em7.getDate()+7);
+    const proximosEventos = validas
+      .filter((l:any)=>{const d=new Date(l.data_evento); return d>=hojeIni && d<em7;})
+      .sort((a:any,b:any)=>new Date(a.data_evento).getTime()-new Date(b.data_evento).getTime())
+      .slice(0,8)
+      .map((l:any)=>({id:l.id,cliente:l.cliente_nome||l.cliente||'Cliente',data:l.data_evento,horario:l.horario_inicio||'',valor:Number(l.valor_total)||0,aReceber:Math.max(0,(Number(l.valor_total)||0)-recebidoLocacao(l)),status:norm(l.status_pagamento)}));
+
+    const resumoMes=(ano:number,mes:number)=>{
+      const ini=new Date(ano,mes,1), fim=new Date(ano,mes+1,0,23,59,59,999);
+      const ls=validas.filter((l:any)=>{const d=new Date(l.data_evento);return d>=ini&&d<=fim;});
+      return {recebido:ls.reduce((s:number,l:any)=>s+recebidoLocacao(l),0),locacoes:ls.length,contratado:ls.reduce((s:number,l:any)=>s+(Number(l.valor_total)||0),0)};
+    };
+    const comparativo={atual:resumoMes(hoje.getFullYear(),hoje.getMonth()),anterior:resumoMes(hoje.getFullYear(),hoje.getMonth()-1)};
+
+    const fimSemana=new Date(hojeIni); fimSemana.setDate(fimSemana.getDate()+7);
+    const fimMes=new Date(hoje.getFullYear(),hoje.getMonth()+1,0,23,59,59,999);
+    const faixas={vencido:0,semana:0,mes:0,futuro:0};
+    validas.forEach((l:any)=>{ const saldo=Math.max(0,(Number(l.valor_total)||0)-recebidoLocacao(l)); if(saldo<=0) return;
+      const d=new Date(l.data_evento);
+      if(d<hojeIni) faixas.vencido+=saldo; else if(d<fimSemana) faixas.semana+=saldo; else if(d<=fimMes) faixas.mes+=saldo; else faixas.futuro+=saldo; });
+
+    const diasSemana=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((dia,i)=>({dia,locacoes:locacoesFiltradas.filter((l:any)=>new Date(l.data_evento).getDay()===i).length}));
 
     return NextResponse.json({
       entradaLocacao,
@@ -206,6 +245,11 @@ export async function GET(request: Request) {
       ticketMedio,
       saldoEmCaixa,
       dadosGrafico,
+      topBrinquedos,
+      proximosEventos,
+      comparativo,
+      aReceberFaixas: faixas,
+      diasSemana,
     }, {
       headers: {
         'Cache-Control': 'private, s-maxage=30, stale-while-revalidate=15',

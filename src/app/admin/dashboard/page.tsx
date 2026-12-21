@@ -26,11 +26,12 @@ interface DashboardData {
   brinquedosAposentados: number;
   ticketMedio: number;
   saldoEmCaixa: number;
-  dadosGrafico: Array<{
-    mes: string;
-    entradas: number;
-    gastos: number;
-  }>;
+  dadosGrafico: Array<{ mes: string; entradas: number; gastos: number; locacoes?: number; lucro?: number }>;
+  topBrinquedos?: Array<{ nome: string; vezes: number }>;
+  proximosEventos?: Array<{ id: string; cliente: string; data: string; horario: string; valor: number; aReceber: number; status: string }>;
+  comparativo?: { atual: { recebido: number; locacoes: number; contratado: number }; anterior: { recebido: number; locacoes: number; contratado: number } };
+  aReceberFaixas?: { vencido: number; semana: number; mes: number; futuro: number };
+  diasSemana?: Array<{ dia: string; locacoes: number }>;
 }
 
 interface LocacaoFutura {
@@ -44,6 +45,23 @@ interface LocacaoFutura {
   status_pagamento: string;
   status_locacao: string;
   endereco: string;
+}
+
+
+const fmt = (v:number)=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtCurto = (v:number)=> v>=1000 ? 'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil' : fmt(v);
+function Painel({titulo,explica,children}:{titulo:string;explica:string;children:any}){
+  return (<div className="bg-white rounded-2xl shadow-soft p-4 md:p-6">
+    <h3 className="text-base md:text-lg font-bold text-gray-900">{titulo}</h3>
+    <p className="text-xs text-gray-500 mb-4">{explica}</p>{children}</div>);
+}
+function Barra({label,valor,max,cor,sufixo}:{label:string;valor:number;max:number;cor:string;sufixo?:string}){
+  const pct = max>0 ? Math.max(2,(valor/max)*100) : 0;
+  return (<div className="mb-3">
+    <div className="flex justify-between text-sm mb-1"><span className="text-gray-700 truncate pr-2">{label}</span>
+    <span className="font-semibold text-gray-900 whitespace-nowrap">{sufixo||fmt(valor)}</span></div>
+    <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+      <div className={`h-full rounded-full ${cor} transition-all duration-700`} style={{width:pct+'%'}} /></div></div>);
 }
 
 export default function AdminDashboard() {
@@ -361,42 +379,86 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        {/* Gráfico de Evolução Mensal */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold mb-4">Evolução Mensal (Últimos 12 meses)</h3>
-          <div className="h-64">
-            <div className="flex items-end justify-between h-full gap-2">
-              {data.dadosGrafico.map((d, index) => (
-                <div key={index} className="flex-1 flex flex-col items-center">
-                  <div className="w-full flex gap-1 items-end h-48">
-                    <div
-                      className="flex-1 bg-green-500 rounded-t"
-                      style={{ height: `${(d.entradas / maxValue) * 100}%` }}
-                      title={`Entradas: R$ ${d.entradas.toFixed(2)}`}
-                    />
-                    <div
-                      className="flex-1 bg-red-500 rounded-t"
-                      style={{ height: `${(d.gastos / maxValue) * 100}%` }}
-                      title={`Gastos: R$ ${d.gastos.toFixed(2)}`}
-                    />
+        {/* ===== Upgrade: gráficos e visão da empresa ===== */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
+          <Painel titulo="Faturado recebido por mês" explica="Dinheiro de locação que entrou em cada mês (verde) contra os gastos do mês (vermelho). Passe o dedo/mouse pra ver o valor.">
+            <div className="flex items-end gap-1 md:gap-2 h-52">
+              {data.dadosGrafico.map((d,i)=>(
+                <div key={i} className="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+                  <span className="text-[9px] md:text-[10px] font-semibold text-emerald-700 whitespace-nowrap">{d.entradas>0?fmtCurto(d.entradas):''}</span>
+                  <div className="w-full flex gap-0.5 items-end flex-1">
+                    <div className="flex-1 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-md transition-all duration-700" style={{height:Math.max(1,(d.entradas/maxValue)*100)+'%'}} title={`${d.mes} · recebido ${fmt(d.entradas)} · ${d.locacoes??0} locações`} />
+                    <div className="flex-1 bg-gradient-to-t from-red-500 to-red-300 rounded-t-md transition-all duration-700" style={{height:Math.max(1,(d.gastos/maxValue)*100)+'%'}} title={`${d.mes} · gastos ${fmt(d.gastos)}`} />
                   </div>
-                  <p className="text-xs text-gray-500 mt-2 text-center rotate-45 origin-left">
-                    {d.mes}
-                  </p>
-                </div>
-              ))}
+                  <span className="text-[9px] md:text-[10px] text-gray-500 mt-1 capitalize">{d.mes.split(' de ')[0].replace('.','')}</span>
+                </div>))}
             </div>
-            <div className="flex justify-center gap-4 mt-4">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-green-500 rounded"></div>
-                <span className="text-sm text-gray-600">Entradas</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-red-500 rounded"></div>
-                <span className="text-sm text-gray-600">Gastos</span>
-              </div>
+            <div className="flex justify-center gap-5 mt-3 text-xs text-gray-600">
+              <span className="flex items-center gap-1"><span className="w-3 h-3 bg-emerald-500 rounded"/>Recebido</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-3 bg-red-400 rounded"/>Gastos</span>
             </div>
-          </div>
+          </Painel>
+
+          <Painel titulo="Este mês x mês passado" explica="Comparando o recebido e o número de locações do mês atual com o mês anterior, pela data do evento.">
+            {data.comparativo ? (<div>
+              <Barra label="Recebido este mês" valor={data.comparativo.atual.recebido} max={Math.max(data.comparativo.atual.recebido,data.comparativo.anterior.recebido,1)} cor="bg-gradient-to-r from-emerald-600 to-emerald-400" />
+              <Barra label="Recebido mês passado" valor={data.comparativo.anterior.recebido} max={Math.max(data.comparativo.atual.recebido,data.comparativo.anterior.recebido,1)} cor="bg-gradient-to-r from-gray-400 to-gray-300" />
+              <div className="grid grid-cols-2 gap-3 mt-4 text-center">
+                <div className="bg-emerald-50 rounded-xl p-3"><p className="text-2xl font-bold text-emerald-700">{data.comparativo.atual.locacoes}</p><p className="text-xs text-gray-500">locações este mês</p></div>
+                <div className="bg-gray-50 rounded-xl p-3"><p className="text-2xl font-bold text-gray-700">{data.comparativo.anterior.locacoes}</p><p className="text-xs text-gray-500">locações mês passado</p></div>
+              </div>
+              {data.comparativo.anterior.recebido>0 && (
+                <p className="text-sm mt-3 text-center font-semibold">
+                  {data.comparativo.atual.recebido>=data.comparativo.anterior.recebido
+                    ? <span className="text-emerald-600">▲ {((data.comparativo.atual.recebido/data.comparativo.anterior.recebido-1)*100).toFixed(0)}% a mais que o mês passado</span>
+                    : <span className="text-red-600">▼ {((1-data.comparativo.atual.recebido/data.comparativo.anterior.recebido)*100).toFixed(0)}% a menos que o mês passado</span>}
+                </p>)}
+            </div>) : <p className="text-sm text-gray-500">Sem dados de comparação.</p>}
+          </Painel>
+
+          <Painel titulo="Brinquedos mais locados" explica="Os que mais saíram no período escolhido. É o que vale manter sempre pronto e divulgar mais.">
+            {(data.topBrinquedos&&data.topBrinquedos.length>0)
+              ? data.topBrinquedos.map((b,i)=>(<Barra key={i} label={b.nome} valor={b.vezes} max={data.topBrinquedos![0].vezes} cor="bg-gradient-to-r from-orange-500 to-amber-400" sufixo={b.vezes+'x'} />))
+              : <p className="text-sm text-gray-500">Nenhum item de locação no período.</p>}
+          </Painel>
+
+          <Painel titulo="A receber: quando entra" explica="Saldo que falta receber, separado por prazo do evento. Vencido é evento que já passou e ainda não pagou tudo.">
+            {data.aReceberFaixas ? (<div>
+              <Barra label="Vencido (evento já passou)" valor={data.aReceberFaixas.vencido} max={Math.max(...Object.values(data.aReceberFaixas),1)} cor="bg-gradient-to-r from-red-600 to-red-400" />
+              <Barra label="Próximos 7 dias" valor={data.aReceberFaixas.semana} max={Math.max(...Object.values(data.aReceberFaixas),1)} cor="bg-gradient-to-r from-amber-500 to-yellow-400" />
+              <Barra label="Resto deste mês" valor={data.aReceberFaixas.mes} max={Math.max(...Object.values(data.aReceberFaixas),1)} cor="bg-gradient-to-r from-sky-600 to-sky-400" />
+              <Barra label="Meses seguintes" valor={data.aReceberFaixas.futuro} max={Math.max(...Object.values(data.aReceberFaixas),1)} cor="bg-gradient-to-r from-violet-600 to-violet-400" />
+            </div>) : <p className="text-sm text-gray-500">Sem saldo a receber.</p>}
+          </Painel>
+
+          <Painel titulo="Agenda da semana" explica="Próximos eventos dos próximos 7 dias, com o que ainda falta receber de cada um.">
+            {(data.proximosEventos&&data.proximosEventos.length>0) ? (
+              <ul className="divide-y divide-gray-100">
+                {data.proximosEventos.map(e=>(
+                  <li key={e.id} className="py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 truncate">{e.cliente}</p>
+                      <p className="text-xs text-gray-500">{new Date(e.data).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}{e.horario?' · '+e.horario:''}</p>
+                    </div>
+                    <div className="text-right whitespace-nowrap">
+                      <p className="text-sm font-bold text-gray-900">{fmt(e.valor)}</p>
+                      <p className={`text-xs font-semibold ${e.aReceber>0?'text-amber-600':'text-emerald-600'}`}>{e.aReceber>0?'falta '+fmt(e.aReceber):'pago ✓'}</p>
+                    </div>
+                  </li>))}
+              </ul>) : <p className="text-sm text-gray-500">Nenhum evento nos próximos 7 dias.</p>}
+          </Painel>
+
+          <Painel titulo="Locações por dia da semana" explica="Em quais dias os eventos mais acontecem no período — sábado e domingo costumam mandar.">
+            <div className="flex items-end gap-2 h-40">
+              {(data.diasSemana||[]).map((d,i)=>{
+                const max=Math.max(...(data.diasSemana||[]).map(x=>x.locacoes),1);
+                return (<div key={i} className="flex-1 flex flex-col items-center justify-end h-full">
+                  <span className="text-xs font-bold text-gray-800">{d.locacoes||''}</span>
+                  <div className={`w-full rounded-t-md transition-all duration-700 ${i===0||i===6?'bg-gradient-to-t from-orange-600 to-amber-400':'bg-gradient-to-t from-sky-600 to-sky-300'}`} style={{height:Math.max(2,(d.locacoes/max)*80)+'%'}} title={`${d.dia}: ${d.locacoes} locações`} />
+                  <span className="text-[10px] text-gray-500 mt-1">{d.dia}</span>
+                </div>);})}
+            </div>
+          </Painel>
         </div>
 
         {/* Gaveta de Ganhos Futuros */}

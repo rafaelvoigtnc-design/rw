@@ -208,7 +208,7 @@ export default function AdminCalendario() {
             >
               ← Voltar
             </button>
-            <h1 className="text-xl font-bold text-gray-900">Calendário de Locações</h1>
+            <h1 className="text-xl font-bold text-gray-900">Agenda de Locações</h1>
             <div></div>
           </div>
         </div>

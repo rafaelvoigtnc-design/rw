@@ -97,7 +97,7 @@ export default function AdminDashboard() {
       path: '/admin/locacoes',
     },
     {
-      title: 'Calendário',
+      title: 'Agenda',
       description: 'Visualização de locações',
       icon: Calendar,
       color: 'bg-primary-yellow-500',
