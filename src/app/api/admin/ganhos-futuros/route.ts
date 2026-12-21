@@ -4,6 +4,23 @@ import { db } from '@/lib/firebase';
 
 export const dynamic = 'force-dynamic';
 
+const norm = (v:any)=>String(v||'').trim().toLowerCase();
+const cancelada = (l:any)=>norm(l.status_locacao)==='cancelada';
+const recebidoLocacao = (l:any)=>{
+  const st=norm(l.status_pagamento); const total=Number(l.valor_total)||0; const sinal=Number(l.sinal_pago)||0;
+  if(st==='pago') return total;
+  if(st==='parcial'||st==='parcialmente_pago') return Math.min(sinal,total||sinal);
+  if(st==='pendente') return 0;
+  return Math.min(sinal,total||sinal);
+};
+const noPeriodo=(d:any,inicio:string|null,fim:string|null)=>{
+  if(!inicio||!fim||inicio==='2000-01-01') return true;
+  const data=new Date(d); if(isNaN(data.getTime())) return false;
+  const ini=new Date(inicio+'T00:00:00'); const f=new Date(fim+'T23:59:59.999');
+  return data>=ini && data<=f;
+};
+
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -17,7 +34,7 @@ export async function GET(request: Request) {
 
     // Filtrar canceladas (não entram em nenhum cálculo)
     const locacoesValidas = locacoes.filter((l: any) => 
-      l.status_locacao !== 'cancelada'
+      !cancelada(l)
     );
 
     let locacoesFiltradas = locacoesValidas;
@@ -30,7 +47,7 @@ export async function GET(request: Request) {
       // Personalizado: filtrar por data do evento no período selecionado
       locacoesFiltradas = locacoesValidas.filter((l: any) => {
         const dataEvento = new Date(l.data_evento);
-        return dataEvento >= new Date(dataInicio) && dataEvento <= new Date(dataFim);
+        return noPeriodo(l.data_evento,dataInicio,dataFim);
       });
     } else if (tipoPeriodo === 'passado') {
       // Mês passado: apenas o que já entrou (pagos e parciais)
@@ -40,7 +57,7 @@ export async function GET(request: Request) {
       const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
       locacoesFiltradas = locacoesValidas.filter((l: any) => {
         const dataEvento = new Date(l.data_evento);
-        const status = l.status_pagamento || 'pendente';
+        const status = norm(l.status_pagamento) || 'pendente';
         // Apenas pagos e parciais, exclui pendentes
         return dataEvento >= inicio && dataEvento <= fim &&
                (status === 'pago' || status === 'parcial' || status === 'parcialmente_pago');
@@ -95,7 +112,7 @@ export async function GET(request: Request) {
       locacoesFiltradas.forEach((l: any) => {
         const valorTotal = l.valor_total || 0;
         const sinalPago = l.sinal_pago || 0;
-        const status = l.status_pagamento || 'pendente';
+        const status = norm(l.status_pagamento) || 'pendente';
 
         // Ganhos totais: pagos valor total, parciais valor total
         if (status === 'pago') {
@@ -114,7 +131,7 @@ export async function GET(request: Request) {
       locacoesFiltradas.forEach((l: any) => {
         const valorTotal = l.valor_total || 0;
         const sinalPago = l.sinal_pago || 0;
-        const status = l.status_pagamento || 'pendente';
+        const status = norm(l.status_pagamento) || 'pendente';
 
         // Ganhos totais: valor total (o que vai entrar)
         ganhosTotais += valorTotal;
@@ -137,7 +154,7 @@ export async function GET(request: Request) {
       locacoesFiltradas.forEach((l: any) => {
         const valorTotal = l.valor_total || 0;
         const sinalPago = l.sinal_pago || 0;
-        const status = l.status_pagamento || 'pendente';
+        const status = norm(l.status_pagamento) || 'pendente';
 
         // Ganhos totais: valor total (o que vai entrar)
         ganhosTotais += valorTotal;
@@ -157,13 +174,15 @@ export async function GET(request: Request) {
     }
 
     // Total já recebido (sinais)
-    const valorRecebido = locacoesFiltradas.reduce((sum: number, l: any) => sum + (l.sinal_pago || 0), 0);
+    const valorRecebido = locacoesFiltradas.reduce((sum:number,l:any)=>sum+recebidoLocacao(l),0);
+    const aReceber = Math.max(0, ganhosTotais - valorRecebido);
 
     return NextResponse.json({
       locacoes: locacoesFiltradas,
       ganhosTotais,
       valorBruto,
       valorRecebido,
+      aReceber,
       quantidade: locacoesFiltradas.length,
     }, {
       headers: {

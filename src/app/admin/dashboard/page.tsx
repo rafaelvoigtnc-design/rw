@@ -8,6 +8,9 @@ import { TrendingUp, X, Calendar, DollarSign, User, Clock } from 'lucide-react';
 
 interface DashboardData {
   entradaLocacao: number;
+  faturado?: number;
+  valorContratado?: number;
+  aReceber?: number;
   injecaoCapital: number;
   gastos: number;
   investimentos: number;
@@ -62,6 +65,7 @@ export default function AdminDashboard() {
     ganhosTotais: number;
     valorBruto: number;
     valorRecebido: number;
+    aReceber?: number;
     quantidade: number;
   } | null>(null);
 
@@ -134,8 +138,6 @@ export default function AdminDashboard() {
         url += `?tipo=passado`;
       } else if (filtroGanhos === 'este_mes') {
         url += `?tipo=este_mes`;
-      } else if (filtroGanhos === 'mes_que_vem') {
-        url += `?tipo=passado`;
       } else if (filtroGanhos === 'mes_que_vem') {
         url += `?tipo=futuro`;
       } else if (filtroGanhos === 'mes_que_vem_mais_1') {
@@ -263,12 +265,17 @@ export default function AdminDashboard() {
         {/* Cards de Resumo */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Entradas de Locação</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Faturado recebido no período</h3>
             <p className="text-lg md:text-2xl font-bold text-green-600">
               R$ {data.entradaLocacao.toFixed(2)}
             </p>
           </div>
 
+          <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">A receber (locações do período)</h3>
+            <p className="text-lg md:text-2xl font-bold text-amber-600">R$ {(data.aReceber ?? 0).toFixed(2)}</p>
+            <p className="text-xs text-gray-500 mt-1">Contratado: R$ {(data.valorContratado ?? 0).toFixed(2)} · sem canceladas</p>
+          </div>
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
             <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Injeção de Capital</h3>
             <p className="text-lg md:text-2xl font-bold text-blue-600">
@@ -294,7 +301,7 @@ export default function AdminDashboard() {
         {/* Lucro, Margem e Caixa */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-6 mb-4 md:mb-6">
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Lucro/Prejuízo</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Lucro/Prejuízo (recebido − gastos − cuidadores − perdas)</h3>
             <p className={`text-xl md:text-3xl font-bold ${data.lucro >= 0 ? 'text-green-600' : 'text-red-600'}`}>
               R$ {data.lucro.toFixed(2)}
             </p>
@@ -348,7 +355,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="bg-white rounded-lg shadow p-6 mb-6">
-          <h3 className="text-sm font-medium text-gray-500 mb-2">Ticket Médio</h3>
+          <h3 className="text-sm font-medium text-gray-500 mb-2">Ticket Médio (faturado recebido ÷ locações)</h3>
           <p className="text-2xl font-bold text-gray-800">
             R$ {data.ticketMedio.toFixed(2)}
           </p>

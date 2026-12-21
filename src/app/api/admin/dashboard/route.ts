@@ -4,6 +4,23 @@ import { db } from '@/lib/firebase';
 
 export const dynamic = 'force-dynamic';
 
+const norm = (v:any)=>String(v||'').trim().toLowerCase();
+const cancelada = (l:any)=>norm(l.status_locacao)==='cancelada';
+const recebidoLocacao = (l:any)=>{
+  const st=norm(l.status_pagamento); const total=Number(l.valor_total)||0; const sinal=Number(l.sinal_pago)||0;
+  if(st==='pago') return total;
+  if(st==='parcial'||st==='parcialmente_pago') return Math.min(sinal,total||sinal);
+  if(st==='pendente') return 0;
+  return Math.min(sinal,total||sinal);
+};
+const noPeriodo=(d:any,inicio:string|null,fim:string|null)=>{
+  if(!inicio||!fim||inicio==='2000-01-01') return true;
+  const data=new Date(d); if(isNaN(data.getTime())) return false;
+  const ini=new Date(inicio+'T00:00:00'); const f=new Date(fim+'T23:59:59.999');
+  return data>=ini && data<=f;
+};
+
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -20,14 +37,7 @@ export async function GET(request: Request) {
     console.log('Total de transações:', transacoes.length);
 
     // Filtrar por período se não for "todos"
-    let transacoesFiltradas = transacoes;
-    if (dataInicio && dataFim && dataInicio !== '2000-01-01') {
-      transacoesFiltradas = transacoes.filter(t => {
-        const dataTransacao = new Date(t.data);
-        return dataTransacao >= new Date(dataInicio) && dataTransacao <= new Date(dataFim);
-      });
-      console.log('Transações filtradas:', transacoesFiltradas.length);
-    }
+    let transacoesFiltradas = transacoes.filter((t:any)=>noPeriodo(t.data,dataInicio,dataFim));
 
     // Buscar todas as locações
     const locacoesSnapshot = await getDocs(collection(db, 'locacoes'));
@@ -35,37 +45,13 @@ export async function GET(request: Request) {
     console.log('Total de locações:', locacoes.length);
 
     // Filtrar locações por período se não for "todos"
-    let locacoesFiltradas = locacoes;
-    if (dataInicio && dataFim && dataInicio !== '2000-01-01') {
-      locacoesFiltradas = locacoes.filter(l => {
-        const dataEvento = new Date(l.data_evento);
-        return dataEvento >= new Date(dataInicio) && dataEvento <= new Date(dataFim);
-      });
-      console.log('Locações filtradas:', locacoesFiltradas.length);
-    }
+    let locacoesFiltradas = locacoes.filter((l:any)=>!cancelada(l) && noPeriodo(l.data_evento,dataInicio,dataFim));
 
     // Calcular entrada de locação a partir dos valores das locações (considerando status de pagamento)
     console.log('=== CALCULANDO ENTRADA DE LOCAÇÃO ===');
-    const entradaLocacao = locacoesFiltradas.reduce((sum, l: any) => {
-      const sinalPago = l.sinal_pago || 0;
-      const valorTotal = l.valor_total || 0;
-      const status = l.status_pagamento || 'desconhecido';
-
-      let valorAdicionado = 0;
-      if (status === 'pago') {
-        valorAdicionado = valorTotal;
-      } else if (status === 'parcial' || status === 'parcialmente_pago') {
-        valorAdicionado = sinalPago;
-      } else if (status === 'pendente') {
-        valorAdicionado = 0;
-      } else {
-        valorAdicionado = sinalPago;
-      }
-
-      console.log(`Locação: ${l.id} | Status: ${status} | Valor Total: R$${valorTotal} | Sinal: R$${sinalPago} | Adicionado: R$${valorAdicionado}`);
-
-      return sum + valorAdicionado;
-    }, 0);
+    const entradaLocacao = locacoesFiltradas.reduce((sum:number,l:any)=>sum+recebidoLocacao(l),0);
+    const valorContratado = locacoesFiltradas.reduce((sum:number,l:any)=>sum+(Number(l.valor_total)||0),0);
+    const aReceber = Math.max(0, valorContratado - entradaLocacao);
     console.log('Total entrada de locação:', entradaLocacao);
 
     // Transações financeiras manuais
@@ -106,7 +92,7 @@ export async function GET(request: Request) {
     // Injeções de capital não entram no lucro (são aportes, não receita operacional)
     // Investimentos não afetam o lucro (são patrimônio, não despesa operacional)
     // Perdas/roubos não afetam o lucro, apenas o patrimônio
-    const lucro = entradaLocacao - gastos - totalCuidadores;
+    const lucro = entradaLocacao - gastos - totalCuidadores - perdas;
     const receitaTotal = entradaLocacao;
     const margemLucro = receitaTotal > 0 ? (lucro / receitaTotal) * 100 : 0;
     console.log('Lucro:', lucro);
@@ -133,20 +119,7 @@ export async function GET(request: Request) {
     console.log('Brinquedos em manutenção:', brinquedosManutencao);
 
     // Calcular entrada de locação a partir dos valores das locações (considerando status de pagamento)
-    const todasLocacoes = locacoes.reduce((sum: number, l: any) => {
-      const sinalPago = l.sinal_pago || 0;
-      const valorTotal = l.valor_total || 0;
-      
-      if (l.status_pagamento === 'pago') {
-        return sum + valorTotal;
-      } else if (l.status_pagamento === 'parcial' || l.status_pagamento === 'parcialmente_pago') {
-        return sum + sinalPago;
-      } else if (l.status_pagamento === 'pendente') {
-        return sum;
-      } else {
-        return sum + sinalPago;
-      }
-    }, 0);
+    const todasLocacoes = locacoes.filter((l:any)=>!cancelada(l)).reduce((sum:number,l:any)=>sum+recebidoLocacao(l),0);
 
     const todasInjecoesBruto = transacoes
       .filter((t: any) => t.tipo === 'injecao_capital')
@@ -191,11 +164,8 @@ export async function GET(request: Request) {
 
       // Entradas de locação do mês
       const entradasMes = locacoes
-        .filter(l => {
-          const dataEvento = new Date(l.data_evento);
-          return dataEvento >= dataMes && dataEvento <= proximoMes;
-        })
-        .reduce((sum, l) => sum + (l.valor_total || 0), 0);
+        .filter((l:any) => !cancelada(l) && new Date(l.data_evento) >= dataMes && new Date(l.data_evento) <= new Date(proximoMes.getFullYear(),proximoMes.getMonth(),proximoMes.getDate(),23,59,59,999))
+        .reduce((sum:number,l:any) => sum + recebidoLocacao(l), 0);
 
       // Gastos do mês (apenas gastos, sem investimentos e perdas)
       const gastosMes = transacoes
@@ -216,6 +186,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       entradaLocacao,
+      faturado: entradaLocacao,
+      valorContratado,
+      aReceber,
       injecaoCapital, // Valor bruto das injeções
       devolucaoCapital, // Devoluções separadas
       gastos,
