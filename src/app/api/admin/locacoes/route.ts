@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getLocacoes, createLocacao, createLocacaoItem, createTransacao, createCliente, getClienteById } from '@/lib/firebase-db';
+import { getLocacoes, createLocacao, createLocacaoItem, createCliente, getClienteById } from '@/lib/firebase-db';
+import { recebidoLocacao, aReceberLocacao } from '@/lib/financeiro';
 
 // Função para verificar conflito de horários
 function verificarConflito(horaInicio1: string, horaFim1: string, horaInicio2: string, horaFim2: string): boolean {
@@ -15,7 +16,11 @@ function verificarConflito(horaInicio1: string, horaFim1: string, horaInicio2: s
 export async function GET() {
   try {
     const locacoes = await getLocacoes(true); // Buscar itens para página de locações
-    return NextResponse.json(locacoes, {
+    // recebido/aReceber calculados na lib única, pra lista não recalcular errado
+    const comValores = (locacoes as any[]).map(l => ({
+      ...l, recebido: recebidoLocacao(l), aReceber: aReceberLocacao(l),
+    }));
+    return NextResponse.json(comValores, {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate',
       },
@@ -115,18 +120,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // Gerar transação financeira automaticamente se pago ou parcialmente_pago
-    if (status_pagamento === 'pago' || status_pagamento === 'parcialmente_pago') {
-      const valorTransacao = valor_total - (cuidador_valor || 0);
-
-      await createTransacao({
-        tipo: 'ENTRADA_LOCACAO',
-        valor: valorTransacao,
-        data: data_evento,
-        descricao: `${clienteNome} - ${local_evento || endereco || 'Local não informado'}`,
-        locacao_id: locacao.id,
-      });
-    }
+    // Não gerar ENTRADA_LOCACAO: o recebido é calculado da própria locação
+    // (lib/financeiro) e os totais ignoram ENTRADA_LOCACAO legada.
 
     return NextResponse.json({ id: locacao.id, ...locacao });
   } catch (error) {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Search, Filter, ArrowUpDown, X, Calendar, MapPin, Phone, DollarSign, Clock, User, Package, Edit, Trash2, Save, Plus } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import { formatarDataBR, recebidoLocacao, aReceberLocacao } from '@/lib/financeiro';
 
 interface Cliente {
   id: string;
@@ -31,6 +32,8 @@ interface Locacao {
   local_evento?: string;
   valor_total: number;
   sinal_pago: number;
+  recebido?: number;
+  aReceber?: number;
   status_pagamento: string;
   status_locacao: string;
   cuidador_nome?: string;
@@ -884,10 +887,7 @@ export default function AdminLocacoes() {
                         <div className="flex items-center gap-4 text-sm text-gray-600">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-4 h-4" />
-                            {(() => {
-                              const [year, month, day] = locacao.data_evento.split('-');
-                              return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('pt-BR');
-                            })()}
+                            {formatarDataBR(locacao.data_evento)}
                           </div>
                           <div className="flex items-center gap-1 hidden md:flex">
                             <Clock className="w-4 h-4" />
@@ -908,7 +908,10 @@ export default function AdminLocacoes() {
                         </div>
                       </div>
                       <div className="text-right ml-4">
-                        <p className="font-semibold text-gray-900">R$ {locacao.valor_total.toFixed(2)}</p>
+                        <p className="font-semibold text-gray-900">R$ {(locacao.valor_total || 0).toFixed(2)}</p>
+                        {(locacao.aReceber ?? 0) > 0 && (
+                          <p className="text-xs font-semibold text-amber-600">falta R$ {(locacao.aReceber ?? 0).toFixed(2)}</p>
+                        )}
                         <span className={`inline-block px-2 py-1 text-xs rounded ${
                           locacao.status_pagamento?.toUpperCase() === 'PAGO' ? 'bg-green-100 text-green-800' :
                           locacao.status_pagamento?.toUpperCase() === 'PARCIAL' ? 'bg-yellow-100 text-yellow-800' :
@@ -1007,10 +1010,7 @@ export default function AdminLocacoes() {
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-gray-500" />
                       <span className="text-gray-900 font-medium">
-                        {(() => {
-                          const [year, month, day] = locacaoSelecionada.data_evento.split('-');
-                          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('pt-BR');
-                        })()}
+                        {formatarDataBR(locacaoSelecionada.data_evento)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1061,13 +1061,13 @@ export default function AdminLocacoes() {
                       <span className="font-semibold text-gray-900">R$ {locacaoSelecionada.valor_total.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Sinal Pago:</span>
-                      <span className="font-semibold text-gray-900">R$ {locacaoSelecionada.sinal_pago.toFixed(2)}</span>
+                      <span className="text-gray-600">Recebido:</span>
+                      <span className="font-semibold text-gray-900">R$ {(locacaoSelecionada.recebido ?? recebidoLocacao(locacaoSelecionada)).toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Restante:</span>
                       <span className="font-semibold text-gray-900">
-                        R$ {(locacaoSelecionada.valor_total - locacaoSelecionada.sinal_pago).toFixed(2)}
+                        R$ {(locacaoSelecionada.aReceber ?? aReceberLocacao(locacaoSelecionada)).toFixed(2)}
                       </span>
                     </div>
                     {locacaoSelecionada.cuidador_valor && (
@@ -1335,13 +1335,13 @@ export default function AdminLocacoes() {
                       <span className="font-medium">R$ {editFormData.valor_total.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Sinal Pago:</span>
-                      <span className="font-medium">R$ {editFormData.sinal_pago.toFixed(2)}</span>
+                      <span className="text-gray-600">Recebido:</span>
+                      <span className="font-medium">R$ {recebidoLocacao(editFormData).toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between border-t pt-1">
                       <span className="text-gray-600">Restante:</span>
                       <span className="font-semibold text-gray-900">
-                        R$ {(editFormData.valor_total - editFormData.sinal_pago).toFixed(2)}
+                        R$ {aReceberLocacao(editFormData).toFixed(2)}
                       </span>
                     </div>
                   </div>

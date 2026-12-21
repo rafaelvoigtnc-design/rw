@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { TrendingUp, X, Calendar, DollarSign, User, Clock } from 'lucide-react';
+import { formatarDataBR, formatarDataCurtaBR, hojeSP } from '@/lib/financeiro';
 
 interface DashboardData {
   entradaLocacao: number;
@@ -26,6 +27,8 @@ interface DashboardData {
   brinquedosAposentados: number;
   ticketMedio: number;
   saldoEmCaixa: number;
+  patrimonioInvestidoLiquido?: number;
+  perdasCaixa?: number;
   dadosGrafico: Array<{ mes: string; entradas: number; gastos: number; locacoes?: number; lucro?: number }>;
   topBrinquedos?: Array<{ nome: string; vezes: number }>;
   proximosEventos?: Array<{ id: string; cliente: string; data: string; horario: string; valor: number; aReceber: number; status: string }>;
@@ -42,6 +45,8 @@ interface LocacaoFutura {
   horario_fim: string;
   valor_total: number;
   sinal_pago: number;
+  recebido?: number;
+  aReceber?: number;
   status_pagamento: string;
   status_locacao: string;
   endereco: string;
@@ -88,16 +93,18 @@ export default function AdminDashboard() {
   } | null>(null);
 
   useEffect(() => {
-    const hoje = new Date();
+    if (filtro === 'todos') {
+      // Todo o Período = sem filtro de data (não é só o ano atual)
+      setDataInicio('');
+      setDataFim('');
+      return;
+    }
+    const [anoSP, mesSP] = hojeSP().split('-').map(Number);
+    const hoje = new Date(anoSP, mesSP - 1, 1);
     let inicio: Date;
     let fim: Date;
 
     switch (filtro) {
-      case 'todos':
-        // Período indefinido (não filtra por data) - usa ano atual
-        inicio = new Date(hoje.getFullYear(), 0, 1);
-        fim = new Date(hoje.getFullYear(), 11, 31);
-        break;
       case 'mes':
         inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
         fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
@@ -283,22 +290,24 @@ export default function AdminDashboard() {
         {/* Cards de Resumo */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Faturado recebido no período</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Recebido das locações do período</h3>
             <p className="text-lg md:text-2xl font-bold text-green-600">
               R$ {data.entradaLocacao.toFixed(2)}
             </p>
+            <p className="text-xs text-gray-500 mt-1">pela data do evento · sem canceladas/orçamentos</p>
           </div>
 
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
             <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">A receber (locações do período)</h3>
             <p className="text-lg md:text-2xl font-bold text-amber-600">R$ {(data.aReceber ?? 0).toFixed(2)}</p>
-            <p className="text-xs text-gray-500 mt-1">Contratado: R$ {(data.valorContratado ?? 0).toFixed(2)} · sem canceladas</p>
+            <p className="text-xs text-gray-500 mt-1">Contratado: R$ {(data.valorContratado ?? 0).toFixed(2)} · sem canceladas/orçamentos</p>
           </div>
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Injeção de Capital</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Injeção de Capital (líquida)</h3>
             <p className="text-lg md:text-2xl font-bold text-blue-600">
               R$ {data.injecaoCapital.toFixed(2)}
             </p>
+            <p className="text-xs text-gray-500 mt-1">injeções menos devoluções de capital</p>
           </div>
 
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
@@ -319,7 +328,7 @@ export default function AdminDashboard() {
         {/* Lucro, Margem e Caixa */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-6 mb-4 md:mb-6">
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Lucro/Prejuízo (recebido − gastos − cuidadores − perdas)</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Lucro/Prejuízo (recebido − gastos − cuidadores − perdas do caixa)</h3>
             <p className={`text-xl md:text-3xl font-bold ${data.lucro >= 0 ? 'text-green-600' : 'text-red-600'}`}>
               R$ {data.lucro.toFixed(2)}
             </p>
@@ -333,7 +342,7 @@ export default function AdminDashboard() {
           </div>
 
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Em Caixa</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Em Caixa (acumulado geral)</h3>
             <p className={`text-xl md:text-3xl font-bold ${data.saldoEmCaixa >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
               R$ {data.saldoEmCaixa.toFixed(2)}
             </p>
@@ -342,7 +351,7 @@ export default function AdminDashboard() {
 
         {/* Métricas Adicionais */}
         <div className="bg-white rounded-lg shadow p-6 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div>
               <h3 className="text-sm font-medium text-gray-500 mb-2">Total Cuidadores</h3>
               <p className="text-2xl font-bold text-gray-800">
@@ -351,7 +360,15 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <h3 className="text-sm font-medium text-gray-500 mb-2">Nº de Locações</h3>
+              <h3 className="text-sm font-medium text-gray-500 mb-2">Patrimônio investido líquido</h3>
+              <p className="text-2xl font-bold text-gray-800">
+                R$ {(data.patrimonioInvestidoLiquido ?? 0).toFixed(2)}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">investimentos − perdas (acumulado)</p>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-medium text-gray-500 mb-2">Nº de Locações válidas</h3>
               <p className="text-2xl font-bold text-gray-800">
                 {data.numeroLocacoes}
               </p>
@@ -373,7 +390,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="bg-white rounded-lg shadow p-6 mb-6">
-          <h3 className="text-sm font-medium text-gray-500 mb-2">Ticket Médio (faturado recebido ÷ locações)</h3>
+          <h3 className="text-sm font-medium text-gray-500 mb-2">Ticket Médio (recebido ÷ locações válidas do período)</h3>
           <p className="text-2xl font-bold text-gray-800">
             R$ {data.ticketMedio.toFixed(2)}
           </p>
@@ -381,7 +398,7 @@ export default function AdminDashboard() {
 
         {/* ===== Upgrade: gráficos e visão da empresa ===== */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
-          <Painel titulo="Faturado recebido por mês" explica="Dinheiro de locação que entrou em cada mês (verde) contra os gastos do mês (vermelho). Passe o dedo/mouse pra ver o valor.">
+          <Painel titulo="Faturado recebido por mês" explica="Recebido das locações de cada mês, pela data do evento (verde), contra os gastos do mês (vermelho). Passe o dedo/mouse pra ver o valor.">
             <div className="flex items-end gap-1 md:gap-2 h-52">
               {data.dadosGrafico.map((d,i)=>(
                 <div key={i} className="flex-1 flex flex-col items-center justify-end h-full min-w-0">
@@ -438,7 +455,7 @@ export default function AdminDashboard() {
                   <li key={e.id} className="py-2 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-900 truncate">{e.cliente}</p>
-                      <p className="text-xs text-gray-500">{new Date(e.data).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}{e.horario?' · '+e.horario:''}</p>
+                      <p className="text-xs text-gray-500">{formatarDataCurtaBR(e.data)}{e.horario?' · '+e.horario:''}</p>
                     </div>
                     <div className="text-right whitespace-nowrap">
                       <p className="text-sm font-bold text-gray-900">{fmt(e.valor)}</p>
@@ -553,7 +570,7 @@ export default function AdminDashboard() {
                         <p className="text-2xl font-bold text-emerald-600">
                           R$ {ganhosData.ganhosTotais.toFixed(2)}
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">Valor pendente a receber e já recebidos</p>
+                        <p className="text-xs text-gray-500 mt-1">Contratado das locações válidas (sem canceladas/orçamentos)</p>
                       </div>
 
                       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -562,7 +579,7 @@ export default function AdminDashboard() {
                           <h3 className="text-sm font-medium text-gray-700">Valor Recebido</h3>
                         </div>
                         <p className="text-2xl font-bold text-blue-600">
-                          R$ {ganhosData.valorBruto.toFixed(2)}
+                          R$ {(ganhosData.valorRecebido ?? ganhosData.valorBruto).toFixed(2)}
                         </p>
                         <p className="text-xs text-gray-500 mt-1">Total já recebido</p>
                       </div>
@@ -575,14 +592,14 @@ export default function AdminDashboard() {
                         <p className="text-2xl font-bold text-purple-600">
                           {ganhosData.quantidade}
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">Locações pendentes</p>
+                        <p className="text-xs text-gray-500 mt-1">Locações válidas do período</p>
                       </div>
                     </div>
 
                     {/* Lista de Locações */}
                     <div className="bg-white border rounded-lg overflow-hidden">
                       <div className="px-6 py-4 border-b bg-gray-50">
-                        <h3 className="font-semibold text-gray-900">Locações Pendentes</h3>
+                        <h3 className="font-semibold text-gray-900">Locações do período</h3>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full">
@@ -601,36 +618,37 @@ export default function AdminDashboard() {
                             {ganhosData.locacoes.length === 0 ? (
                               <tr>
                                 <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
-                                  Nenhuma locação pendente encontrada neste período.
+                                  Nenhuma locação encontrada neste período.
                                 </td>
                               </tr>
                             ) : (
                               ganhosData.locacoes.map((locacao) => {
-                                const aReceber = locacao.valor_total - locacao.sinal_pago;
+                                const recebido = locacao.recebido ?? 0;
+                                const aReceber = locacao.aReceber ?? Math.max(0, (locacao.valor_total || 0) - recebido);
                                 return (
                                   <tr key={locacao.id} className="hover:bg-gray-50">
                                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
                                       {locacao.cliente_nome || 'Não informado'}
                                     </td>
                                     <td className="px-4 py-3 text-sm text-gray-500">
-                                      {new Date(locacao.data_evento).toLocaleDateString('pt-BR')}
+                                      {formatarDataBR(locacao.data_evento)}
                                     </td>
                                     <td className="px-4 py-3 text-sm text-gray-500">
                                       {locacao.horario_inicio} - {locacao.horario_fim}
                                     </td>
                                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                                      R$ {locacao.valor_total.toFixed(2)}
+                                      R$ {(locacao.valor_total || 0).toFixed(2)}
                                     </td>
                                     <td className="px-4 py-3 text-sm text-green-600">
-                                      R$ {locacao.sinal_pago.toFixed(2)}
+                                      R$ {recebido.toFixed(2)}
                                     </td>
                                     <td className="px-4 py-3 text-sm font-bold text-emerald-600">
                                       R$ {aReceber.toFixed(2)}
                                     </td>
                                     <td className="px-4 py-3">
                                       <span className={`inline-block px-2 py-1 text-xs rounded ${
-                                        locacao.status_pagamento === 'pago' ? 'bg-green-100 text-green-800' :
-                                        locacao.status_pagamento === 'parcial' ? 'bg-yellow-100 text-yellow-800' :
+                                        locacao.status_pagamento?.toLowerCase() === 'pago' ? 'bg-green-100 text-green-800' :
+                                        locacao.status_pagamento?.toLowerCase().startsWith('parcial') ? 'bg-yellow-100 text-yellow-800' :
                                         'bg-red-100 text-red-800'
                                       }`}>
                                         {locacao.status_pagamento}

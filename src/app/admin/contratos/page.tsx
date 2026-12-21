@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileText, Plus, Eye, Edit, Trash2, ArrowLeft, Calendar, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { formatarDataBR } from '@/lib/financeiro';
 
 interface Contrato {
   id: string;
@@ -116,7 +117,7 @@ export default function AdminContratos() {
   };
 
   const formatarData = (data: string) => {
-    return new Date(data).toLocaleDateString('pt-BR');
+    return formatarDataBR(data);
   };
 
   const formatarMoeda = (valor: number) => {
@@ -435,7 +436,7 @@ function ContratoForm({
               <option value="">Selecione uma locação</option>
               {locacoes.map((locacao) => (
                 <option key={locacao.id} value={locacao.id}>
-                  {locacao.cliente_nome || locacao.cliente?.nome || 'Cliente não identificado'} - {new Date(locacao.data_evento).toLocaleDateString('pt-BR')} - R$ {locacao.valor_total}
+                  {locacao.cliente_nome || locacao.cliente?.nome || 'Cliente não identificado'} - {formatarDataBR(locacao.data_evento)} - R$ {locacao.valor_total}
                 </option>
               ))}
             </select>

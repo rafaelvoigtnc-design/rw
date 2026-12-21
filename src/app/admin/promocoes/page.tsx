@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatarDataBR } from '@/lib/financeiro';
 
 interface Promocao {
   id: string;
@@ -364,7 +365,7 @@ export default function AdminPromocoes() {
                     </td>
                     <td className="px-2 md:px-6 py-1 md:py-4 whitespace-nowrap">
                       <div className="text-[8px] md:text-sm text-gray-500">
-                        {promocao.data_inicio ? new Date(promocao.data_inicio).toLocaleDateString('pt-BR') : 'Não definido'} - {promocao.data_fim ? new Date(promocao.data_fim).toLocaleDateString('pt-BR') : 'Indeterminado'}
+                        {promocao.data_inicio ? formatarDataBR(promocao.data_inicio) : 'Não definido'} - {promocao.data_fim ? formatarDataBR(promocao.data_fim) : 'Indeterminado'}
                       </div>
                     </td>
                     <td className="px-2 md:px-6 py-1 md:py-4 whitespace-nowrap">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import { formatarDataBR } from '@/lib/financeiro';
 
 interface Cliente {
   id: string;
@@ -187,7 +188,7 @@ export default function AdminClienteDetalhes() {
                   <div className="flex justify-between items-start mb-2">
                     <div>
                       <p className="font-medium">
-                        {new Date(locacao.data_evento).toLocaleDateString('pt-BR')} - {locacao.horario_inicio} às {locacao.horario_fim}
+                        {formatarDataBR(locacao.data_evento)} - {locacao.horario_inicio} às {locacao.horario_fim}
                       </p>
                       <p className="text-sm text-gray-500">
                         {locacao.locacao_item && locacao.locacao_item.length > 0

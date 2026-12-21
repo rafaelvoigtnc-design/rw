@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import { formatarDataBR, hojeSP, chaveData } from '@/lib/financeiro';
 
 interface Transacao {
   id: string;
@@ -31,13 +32,7 @@ export default function AdminFinanceiro() {
   const [formData, setFormData] = useState({
     tipo: 'injecao_capital',
     valor: 0,
-    data: (() => {
-      const hoje = new Date();
-      const year = hoje.getFullYear();
-      const month = String(hoje.getMonth() + 1).padStart(2, '0');
-      const day = String(hoje.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    })(),
+    data: hojeSP(),
     descricao: '',
     categoria: '',
     origem: 'caixa_empresa', // Apenas para investimentos/perdas
@@ -48,15 +43,17 @@ export default function AdminFinanceiro() {
   }, []);
 
   useEffect(() => {
-    const hoje = new Date();
+    const [anoSP, mesSP] = hojeSP().split('-').map(Number);
+    const hoje = new Date(anoSP, mesSP - 1, 1);
     let inicio: Date;
     let fim: Date;
 
     switch (filtroPeriodo) {
       case 'todos':
-        inicio = new Date(hoje.getFullYear(), 0, 1); // 1º de janeiro do ano atual
-        fim = new Date(hoje.getFullYear(), 11, 31); // 31 de dezembro do ano atual
-        break;
+        // Todos os Períodos = sem filtro de data (não é só o ano atual)
+        setDataInicio('');
+        setDataFim('');
+        return;
       case 'mes':
         inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
         fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
@@ -112,13 +109,18 @@ export default function AdminFinanceiro() {
         body: JSON.stringify(formData),
       });
 
+      if (!response.ok) {
+        const erro = await response.json().catch(() => null);
+        alert(erro?.error || 'Não foi possível salvar o lançamento.');
+        return;
+      }
       if (response.ok) {
         setMostrarFormulario(false);
         setEditandoTransacao(null);
         setFormData({
           tipo: 'injecao_capital',
           valor: 0,
-          data: new Date().toISOString().split('T')[0],
+          data: hojeSP(),
           descricao: '',
           categoria: '',
           origem: 'caixa_empresa', // Apenas para investimentos/perdas
@@ -192,8 +194,9 @@ export default function AdminFinanceiro() {
       const matchBusca = filtroBusca === '' || 
         transacao.descricao?.toLowerCase().includes(filtroBusca.toLowerCase()) ||
         transacao.categoria?.toLowerCase().includes(filtroBusca.toLowerCase());
-      const matchPeriodo = filtroPeriodo === 'todos' || 
-        (new Date(transacao.data) >= new Date(dataInicio) && new Date(transacao.data) <= new Date(dataFim));
+      const chave = chaveData(transacao.data) || '';
+      const matchPeriodo = filtroPeriodo === 'todos' ||
+        (!!chave && chave >= dataInicio && chave <= dataFim);
       return matchTipo && matchCategoria && matchBusca && matchPeriodo;
     });
   };
@@ -370,9 +373,9 @@ export default function AdminFinanceiro() {
                     <option value="capital_externo">Capital Externo/Próprio</option>
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
-                    {formData.tipo === 'investimento' 
-                      ? 'Caixa da Empresa: conta como gasto no lucro. Capital Externo: não afeta o lucro.'
-                      : 'Caixa da Empresa: conta como prejuízo. Capital Externo: não afeta o lucro.'}
+                    {formData.tipo === 'investimento'
+                      ? 'Investimento nunca entra no lucro (é patrimônio). Caixa da Empresa: sai do caixa. Capital Externo: não sai do caixa nem afeta o lucro.'
+                      : 'Caixa da Empresa: afeta o lucro e sai do caixa. Capital Externo: não afeta o lucro nem o caixa.'}
                   </p>
                 </div>
               )}
@@ -382,6 +385,7 @@ export default function AdminFinanceiro() {
                 <input
                   type="number"
                   step="0.01"
+                  min="0.01"
                   value={formData.valor}
                   onChange={(e) => setFormData({ ...formData, valor: parseFloat(e.target.value) })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
@@ -503,10 +507,7 @@ export default function AdminFinanceiro() {
                 <tr key={transacao.id}>
                   <td className="px-1 md:px-3 py-1 md:py-2 whitespace-nowrap text-[8px] md:text-xs">
                     <div className="text-[8px] md:text-sm text-gray-900">
-                      {(() => {
-                        const [year, month, day] = transacao.data.split('-');
-                        return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('pt-BR');
-                      })()}
+                      {formatarDataBR(transacao.data)}
                     </div>
                   </td>
                   <td className="px-1 md:px-3 py-1 md:py-2 whitespace-nowrap text-[8px] md:text-xs">
@@ -524,11 +525,14 @@ export default function AdminFinanceiro() {
                     <div className="text-[8px] md:text-sm text-gray-500">{transacao.categoria || '-'}</div>
                   </td>
                   <td className="px-1 md:px-3 py-1 md:py-2 whitespace-nowrap text-[8px] md:text-xs">
-                    <div className={`text-[8px] md:text-sm font-medium ${
-                      transacao.tipo === 'gasto' || transacao.tipo === 'perda' ? 'text-red-600' : 'text-green-600'
-                    }`}>
-                      {transacao.tipo === 'gasto' || transacao.tipo === 'perda' ? '-' : '+'} R$ {transacao.valor.toFixed(2)}
-                    </div>
+                    {(() => {
+                      const saida = ['gasto', 'perda', 'investimento', 'devolucao_capital'].includes(transacao.tipo);
+                      return (
+                        <div className={`text-[8px] md:text-sm font-medium ${saida ? 'text-red-600' : 'text-green-600'}`}>
+                          {saida ? '-' : '+'} R$ {(transacao.valor || 0).toFixed(2)}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-1 md:px-3 py-2 md:py-2 whitespace-nowrap text-[8px] md:text-xs font-medium">
                     <div className="flex flex-col gap-2 md:flex-row md:gap-2 items-start md:items-center">

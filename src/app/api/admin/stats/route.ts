@@ -1,41 +1,31 @@
 import { NextResponse } from 'next/server';
-import { getDocs, collection, query, where } from 'firebase/firestore';
+import { getDocs, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isLocacaoValida, recebidoLocacao } from '@/lib/financeiro';
 
-export async function GET(request: Request) {
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
   try {
-    // Contar brinquedos
-    const brinquedosSnapshot = await getDocs(collection(db, 'brinquedos'));
-    const brinquedosCount = brinquedosSnapshot.size;
-
-    // Contar locações
-    const locacoesSnapshot = await getDocs(collection(db, 'locacoes'));
-    const locacoesCount = locacoesSnapshot.size;
-
-    // Contar clientes
-    const clientesSnapshot = await getDocs(collection(db, 'clientes'));
-    const clientesCount = clientesSnapshot.size;
-
-    // Calcular faturamento (soma dos valores das locações)
-    let faturamentoTotal = 0;
-    locacoesSnapshot.forEach(doc => {
-      const valor = doc.data().valor_total;
-      if (valor) {
-        faturamentoTotal += valor;
-      }
-    });
+    const [brinquedosSnap, locacoesSnap, clientesSnap] = await Promise.all([
+      getDocs(collection(db, 'brinquedos')),
+      getDocs(collection(db, 'locacoes')),
+      getDocs(collection(db, 'clientes')),
+    ]);
+    const locacoes = locacoesSnap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+    const validas = locacoes.filter(isLocacaoValida);
+    // Faturamento = recebido das locações válidas (sem canceladas/orçamentos),
+    // mesma definição do dashboard — não soma valor_total de tudo.
+    const faturamento = validas.reduce((s, l) => s + recebidoLocacao(l), 0);
 
     return NextResponse.json({
-      brinquedos: brinquedosCount,
-      locacoes: locacoesCount,
-      clientes: clientesCount,
-      faturamento: faturamentoTotal,
+      brinquedos: brinquedosSnap.size,
+      locacoes: validas.length,
+      clientes: clientesSnap.size,
+      faturamento,
     });
   } catch (error) {
     console.error('Erro ao buscar estatísticas:', error);
-    return NextResponse.json(
-      { error: 'Erro ao buscar estatísticas' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Erro ao buscar estatísticas' }, { status: 500 });
   }
 }

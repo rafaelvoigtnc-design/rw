@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Plus, Edit, Trash2, X, Phone, Mail, MapPin, Calendar, User, Clock, DollarSign, MessageCircle } from 'lucide-react';
 import { updateCliente, deleteCliente, getLocacoesByCliente, getClienteById } from '@/lib/firebase-db';
+import { formatarDataBR } from '@/lib/financeiro';
 
 interface Cliente {
   id: string;
@@ -643,7 +644,7 @@ export default function AdminClientes() {
                             <div className="flex items-center gap-2 text-sm">
                               <Calendar className="w-4 h-4 text-gray-500" />
                               <span className="font-medium text-gray-900">
-                                {new Date(locacao.data_evento).toLocaleDateString('pt-BR')}
+                                {formatarDataBR(locacao.data_evento)}
                               </span>
                             </div>
                             <div className="flex items-center gap-2 text-sm text-gray-600">

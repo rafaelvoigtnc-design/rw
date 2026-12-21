@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getLocacoes } from '@/lib/firebase-db';
+import { recebidoLocacao, aReceberLocacao } from '@/lib/financeiro';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +8,10 @@ export async function GET() {
   try {
     // Buscar locações com itens para calendário (mostrar nomes dos brinquedos)
     const locacoes = await getLocacoes(true);
-    return NextResponse.json(locacoes, {
+    const comValores = (locacoes as any[]).map(l => ({
+      ...l, recebido: recebidoLocacao(l), aReceber: aReceberLocacao(l),
+    }));
+    return NextResponse.json(comValores, {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate',
       },

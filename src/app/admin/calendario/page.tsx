@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { X, Clock, User, Package, DollarSign, Edit2, Check, AlertCircle, Trash2 } from 'lucide-react';
+import { chaveData } from '@/lib/financeiro';
 
 interface Locacao {
   id: string;
@@ -12,6 +13,8 @@ interface Locacao {
   status_locacao: string;
   status_pagamento: string;
   valor_total: number;
+  recebido?: number;
+  aReceber?: number;
   endereco: string;
   cliente_nome?: string;
   cliente?: {
@@ -91,12 +94,14 @@ export default function AdminCalendario() {
   };
 
   const getLocacoesDoDia = (data: Date) => {
-    const dataStr = data.toISOString().split('T')[0];
-    return locacoes.filter(l => l.data_evento === dataStr);
+    // Chave por componentes locais (toISOString é UTC e pode trocar o dia)
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dataStr = `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}`;
+    return locacoes.filter(l => chaveData(l.data_evento) === dataStr);
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    switch ((status || '').toLowerCase()) {
       case 'confirmada': return 'bg-blue-500';
       case 'em_andamento': return 'bg-yellow-500';
       case 'concluida': return 'bg-green-500';
@@ -106,9 +111,10 @@ export default function AdminCalendario() {
   };
 
   const getPagamentoColor = (status: string) => {
-    switch (status) {
+    switch ((status || '').toLowerCase()) {
       case 'pago': return 'bg-green-500';
-      case 'parcial': return 'bg-yellow-500';
+      case 'parcial':
+      case 'parcialmente_pago': return 'bg-yellow-500';
       case 'pendente': return 'bg-red-500';
       default: return 'bg-gray-500';
     }
@@ -350,6 +356,9 @@ export default function AdminCalendario() {
                           <span className="text-xs text-gray-600">Valor:</span>
                           <span className="text-xs font-semibold text-gray-900">
                             R$ {locacao.valor_total?.toFixed(2) || '0.00'}
+                            {(locacao.aReceber ?? 0) > 0
+                              ? <span className="text-amber-600"> · falta R$ {(locacao.aReceber ?? 0).toFixed(2)}</span>
+                              : <span className="text-emerald-600"> · pago</span>}
                           </span>
                         </div>
                       </div>

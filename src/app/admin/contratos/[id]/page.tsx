@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Printer } from 'lucide-react';
+import { formatarDataBR } from '@/lib/financeiro';
 
 interface Contrato {
   id: string;
@@ -102,7 +103,7 @@ export default function ContratoVisualizacao({ params }: { params: Promise<{ id:
   }
 
   const formatarData = (data: string) => {
-    return new Date(data).toLocaleDateString('pt-BR');
+    return formatarDataBR(data);
   };
 
   const formatarMoeda = (valor: number) => {
