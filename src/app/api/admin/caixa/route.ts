@@ -26,7 +26,7 @@ export async function GET() {
         totalLocacoes: c.recebidoLocacoes,
         totalGastos: c.gastos,
         totalCuidadores: c.cuidadores,
-        totalInvestimentos: c.investimentosCaixa, // só origem caixa sai do caixa
+        totalInvestimentos: c.investimentos, // todo investimento sai do caixa
         totalInvestimentosTodos: c.investimentos,
         totalPerdasCaixa: c.perdasCaixa,
       },

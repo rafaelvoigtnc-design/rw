@@ -11,9 +11,10 @@
 //   ENTRAM: recebido das locações válidas + injeção de capital
 //     + venda de investimento que voltou pro caixa.
 //   SAEM: gastos + cuidadores + perdas do caixa + devolução de capital
-//     + transferências do caixa pro investimento (investimento origem caixa).
-//   NEUTROS no caixa (patrimônio separado): investimento origem capital
-//     externo e perda externa — não mexem no dinheiro disponível.
+//     + TODO investimento (origem caixa ou capital externo): a injeção já
+//     entrou como dinheiro, então a compra tem que sair — senão conta duas
+//     vezes (furo confirmado pelo Rafael em 2026-12-21).
+//   NEUTRO no caixa: perda externa — não mexe no dinheiro disponível.
 //   Investimento é patrimônio: comprar brinquedo com dinheiro do caixa sai
 //   do disponível e vira patrimônio; só volta se vender.
 // - Lucro do período = recebido - gastos - cuidadores - perdas origem caixa.
@@ -252,7 +253,7 @@ export function caixaAcumulado(locacoes: any[], transacoes: any[]): CaixaAcumula
   const injLiq = injecaoBruta - devolucaoCapital;
   return {
     saldoEmCaixa:
-      recebidoLocacoes + injecaoBruta + vendaInvestimento - gastos - cuidadores - perdasCaixa - devolucaoCapital - investimentosCaixa,
+      recebidoLocacoes + injecaoBruta + vendaInvestimento - gastos - cuidadores - perdasCaixa - devolucaoCapital - investimentos,
     injecaoLiquida: injLiq,
     injecaoBruta,
     devolucaoCapital,
