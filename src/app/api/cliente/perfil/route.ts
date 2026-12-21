@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
+import { verifyFirebaseUid } from '@/lib/firebase-verify';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    // Decodificar o token (basic verification - format check)
     try {
       const parts = token.split('.');
       if (parts.length !== 3) {
@@ -23,9 +23,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
       }
 
-      // Decodificar o payload (sem verificação de assinatura por enquanto)
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const uid = payload.user_id || payload.uid;
+      const uid = await verifyFirebaseUid(token);
       
       if (!uid) {
         console.log('Token não contém UID');
@@ -42,7 +40,8 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Cliente não encontrado' }, { status: 404 });
       }
 
-      const cliente = { id: docSnap.id, ...docSnap.data() };
+      const { senha_hash, ...rest } = docSnap.data() as any;
+      const cliente = { id: docSnap.id, ...rest };
       console.log('Cliente encontrado:', cliente.nome);
 
       return NextResponse.json(cliente);
@@ -66,15 +65,8 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    // Decodificar o token
     try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-      }
-
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const uid = payload.user_id || payload.uid;
+      const uid = await verifyFirebaseUid(token);
       
       if (!uid) {
         return NextResponse.json({ error: 'Token inválido' }, { status: 401 });

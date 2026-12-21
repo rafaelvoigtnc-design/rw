@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAvaliacoes, createAvaliacao } from '@/lib/firebase-db';
 import { db } from '@/lib/firebase';
+import { verifyFirebaseUid } from '@/lib/firebase-verify';
 import { doc, getDoc } from 'firebase/firestore';
 
 export async function GET(request: Request) {
@@ -62,7 +63,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Decodificar o token para obter UID
     try {
       const parts = token.split('.');
       if (parts.length !== 3) {
@@ -72,8 +72,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const clienteId = payload.user_id || payload.uid;
+      const clienteId = await verifyFirebaseUid(token);
       
       if (!clienteId) {
         return NextResponse.json(

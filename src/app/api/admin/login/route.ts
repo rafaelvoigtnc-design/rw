@@ -3,7 +3,13 @@ import { getAdminByEmail, createAdminRecord } from '@/lib/firebase-admin';
 import { verifyPassword, createAdminToken } from '@/lib/auth';
 import { hashPassword } from '@/lib/auth';
 
+const attempts = new Map<string, { n: number; until: number }>();
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const rec = attempts.get(ip);
+  if (rec && rec.until > Date.now() && rec.n >= 10) {
+    return NextResponse.json({ error: 'Muitas tentativas. Aguarde alguns minutos.' }, { status: 429 });
+  }
   try {
     const { email, password } = await request.json();
 
@@ -19,7 +25,10 @@ export async function POST(request: NextRequest) {
 
     // Se não existe admin e é o email configurado, criar seed
     if (!admin && email === process.env.ADMIN_EMAIL) {
-      const hashedPassword = await hashPassword(process.env.ADMIN_PASSWORD || 'admin123');
+      if (!process.env.ADMIN_PASSWORD) {
+        return NextResponse.json({ error: 'Credenciais inválidas' }, { status: 401 });
+      }
+      const hashedPassword = await hashPassword(process.env.ADMIN_PASSWORD);
       admin = await createAdminRecord({
         id: crypto.randomUUID(),
         nome: 'Administrador',
@@ -40,6 +49,8 @@ export async function POST(request: NextRequest) {
     const isValid = await verifyPassword(password, admin.senha_hash);
     
     if (!isValid) {
+      const r = attempts.get(ip) || { n: 0, until: 0 };
+      attempts.set(ip, { n: r.n + 1, until: Date.now() + 15 * 60 * 1000 });
       return NextResponse.json(
         { error: 'Credenciais inválidas' },
         { status: 401 }
@@ -49,8 +60,8 @@ export async function POST(request: NextRequest) {
     // Criar token
     const token = await createAdminToken(admin.id);
 
-    // Retornar token no corpo da resposta (para usar localStorage)
-    return NextResponse.json(
+    attempts.delete(ip);
+    const response = NextResponse.json(
       { 
         success: true, 
         token: token,
@@ -58,6 +69,10 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 }
     );
+    response.cookies.set('admin_token', token, {
+      httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 60 * 60,
+    });
+    return response;
   } catch (error) {
     console.error('Erro no login admin:', error);
     return NextResponse.json(

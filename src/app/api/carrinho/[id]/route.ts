@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
+import { verifyFirebaseUid } from '@/lib/firebase-verify';
 import { doc, getDoc, deleteDoc } from 'firebase/firestore';
 
 export async function DELETE(
@@ -19,13 +20,7 @@ export async function DELETE(
 
     // Decodificar o token para obter UID
     try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-      }
-
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const uid = payload.user_id || payload.uid;
+      const uid = await verifyFirebaseUid(token);
       
       if (!uid) {
         return NextResponse.json({ error: 'Token inválido' }, { status: 401 });

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
+import { verifyFirebaseUid } from '@/lib/firebase-verify';
 import { collection, query, where, getDocs, addDoc, doc, getDoc } from 'firebase/firestore';
 
 export async function GET(request: Request) {
@@ -14,13 +15,7 @@ export async function GET(request: Request) {
 
     // Decodificar o token para obter UID
     try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        return NextResponse.json([], { status: 200 });
-      }
-
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const uid = payload.user_id || payload.uid;
+      const uid = await verifyFirebaseUid(token);
       
       if (!uid) {
         return NextResponse.json([], { status: 200 });
@@ -64,13 +59,7 @@ export async function POST(request: Request) {
 
     // Decodificar o token para obter UID
     try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-      }
-
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-      const uid = payload.user_id || payload.uid;
+      const uid = await verifyFirebaseUid(token);
       
       if (!uid) {
         return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
