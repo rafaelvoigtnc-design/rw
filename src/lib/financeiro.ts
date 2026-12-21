@@ -7,14 +7,15 @@
 // - Recebido = pago -> valor_total; senão min(sinal_pago, valor_total),
 //   independente de pendente/parcial (sinal lançado conta).
 // - A receber (por locação) = max(0, valor_total - recebido).
-// - Em caixa hoje (dinheiro disponível, definição do Rafael 2026-12-21) =
-//   recebido das locações válidas - gastos - cuidadores - perdas do caixa
-//   - transferências do caixa pro investimento (investimento origem caixa)
-//   + venda de investimento que voltou pro caixa.
-//   Investimento é caixa separado (patrimônio): comprar brinquedo sai do
-//   disponível e vira patrimônio; só volta se vender. Capital injetado/
-//   devolvido e patrimônio investido ficam em cards separados, sem misturar
-//   no caixa disponível (devolução reduz o capital dos sócios).
+// - Em caixa hoje (dinheiro real disponível, definição do Rafael 2026-12-21):
+//   ENTRAM: recebido das locações válidas + injeção de capital
+//     + venda de investimento que voltou pro caixa.
+//   SAEM: gastos + cuidadores + perdas do caixa + devolução de capital
+//     + transferências do caixa pro investimento (investimento origem caixa).
+//   NEUTROS no caixa (patrimônio separado): investimento origem capital
+//     externo e perda externa — não mexem no dinheiro disponível.
+//   Investimento é patrimônio: comprar brinquedo com dinheiro do caixa sai
+//   do disponível e vira patrimônio; só volta se vender.
 // - Lucro do período = recebido - gastos - cuidadores - perdas origem caixa.
 //   Investimento nunca entra no lucro; perda externa não afeta lucro nem caixa.
 // - ENTRADA_LOCACAO (legado) é ignorada em todos os totais: o recebido vem da
@@ -251,7 +252,7 @@ export function caixaAcumulado(locacoes: any[], transacoes: any[]): CaixaAcumula
   const injLiq = injecaoBruta - devolucaoCapital;
   return {
     saldoEmCaixa:
-      recebidoLocacoes - gastos - cuidadores - perdasCaixa - investimentosCaixa + vendaInvestimento,
+      recebidoLocacoes + injecaoBruta + vendaInvestimento - gastos - cuidadores - perdasCaixa - devolucaoCapital - investimentosCaixa,
     injecaoLiquida: injLiq,
     injecaoBruta,
     devolucaoCapital,

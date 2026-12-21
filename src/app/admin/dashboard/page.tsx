@@ -303,11 +303,11 @@ export default function AdminDashboard() {
             <p className="text-xs text-gray-500 mt-1">Contratado: R$ {(data.valorContratado ?? 0).toFixed(2)} · sem canceladas/orçamentos</p>
           </div>
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
-            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Capital dos sócios (líquido, fora do caixa)</h3>
+            <h3 className="text-[10px] md:text-sm font-medium text-gray-500 mb-1 md:mb-2">Capital dos sócios (líquido)</h3>
             <p className="text-lg md:text-2xl font-bold text-blue-600">
               R$ {data.injecaoCapital.toFixed(2)}
             </p>
-            <p className="text-xs text-gray-500 mt-1">injeções menos devoluções · não entra no Em caixa hoje</p>
+            <p className="text-xs text-gray-500 mt-1">injeção entra no caixa · devolução sai do caixa</p>
           </div>
 
           <div className="bg-white rounded-xl md:rounded-lg shadow-soft p-3 md:p-6">
@@ -346,7 +346,7 @@ export default function AdminDashboard() {
             <p className={`text-xl md:text-3xl font-bold ${data.saldoEmCaixa >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
               R$ {data.saldoEmCaixa.toFixed(2)}
             </p>
-            <p className="text-xs text-gray-500 mt-1">recebido das locações − gastos − cuidadores − perdas − o que foi pro investimento + venda de investimento · capital dos sócios fora</p>
+            <p className="text-xs text-gray-500 mt-1">locações + injeção de capital + venda de investimento − gastos − cuidadores − perdas − devolução de capital − o que foi pro investimento</p>
           </div>
         </div>
 
