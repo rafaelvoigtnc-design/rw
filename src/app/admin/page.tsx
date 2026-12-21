@@ -205,7 +205,7 @@ export default function AdminDashboard() {
             { label: 'Locações', value: loading ? '...' : stats.locacoes, icon: ShoppingCart, color: 'bg-primary-green-500' },
             { label: 'Clientes', value: loading ? '...' : stats.clientes, icon: Users, color: 'bg-primary-orange-500' },
             { label: 'Recebido (total)', value: loading ? '...' : stats.faturamento.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), prefix: 'R$', icon: TrendingUp, color: 'bg-primary-yellow-500' },
-            { label: 'Em Caixa (acumulado)', value: loading ? '...' : saldoEmCaixa.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), prefix: 'R$', icon: DollarSign, color: 'bg-emerald-500' },
+            { label: 'Em caixa hoje (locações − gastos)', value: loading ? '...' : saldoEmCaixa.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), prefix: 'R$', icon: DollarSign, color: 'bg-emerald-500' },
           ].map((stat, index) => {
             const displayValue = loading ? '...' : (stat.prefix ? `${stat.prefix} ${stat.value}` : stat.value);
             return (
@@ -258,7 +258,7 @@ export default function AdminDashboard() {
                 </span>
               </div>
             </div>
-            <p className="text-[10px] text-secondary-gray-600 font-medium">Em Caixa (acumulado)</p>
+            <p className="text-[10px] text-secondary-gray-600 font-medium">Em caixa hoje (locações − gastos)</p>
           </div>
 
           {/* Card Direito: Brinquedos, Locações e Clientes (com fonte/ícone menores) */}

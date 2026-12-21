@@ -166,7 +166,8 @@ export default function AdminFinanceiro() {
       case 'injecao_capital': return 'Injeção de Capital';
       case 'devolucao_capital': return 'Devolução de Capital';
       case 'gasto': return 'Gasto';
-      case 'investimento': return 'Investimento';
+      case 'investimento': return 'Investimento (pro patrimônio)';
+      case 'venda_investimento': return 'Venda de Investimento (volta pro caixa)';
       case 'ENTRADA_LOCACAO': return 'Entrada de Locação';
       case 'entrada_locacao': return 'Entrada de Locação';
       case 'perda': return 'Perda/Roubo';
@@ -180,6 +181,7 @@ export default function AdminFinanceiro() {
       case 'devolucao_capital': return 'bg-cyan-100 text-cyan-800';
       case 'gasto': return 'bg-red-100 text-red-800';
       case 'investimento': return 'bg-purple-100 text-purple-800';
+      case 'venda_investimento': return 'bg-emerald-100 text-emerald-800';
       case 'ENTRADA_LOCACAO': return 'bg-green-100 text-green-800';
       case 'entrada_locacao': return 'bg-green-100 text-green-800';
       case 'perda': return 'bg-orange-100 text-orange-800';
@@ -243,7 +245,8 @@ export default function AdminFinanceiro() {
                 <option value="injecao_capital">Injeção de Capital</option>
                 <option value="devolucao_capital">Devolução de Capital</option>
                 <option value="gasto">Gasto</option>
-                <option value="investimento">Investimento</option>
+                <option value="investimento">Investimento (pro patrimônio)</option>
+                <option value="venda_investimento">Venda de Investimento (volta pro caixa)</option>
                 <option value="perda">Perda/Roubo</option>
               </select>
               <select
@@ -356,7 +359,8 @@ export default function AdminFinanceiro() {
                   <option value="injecao_capital">Injeção de Capital</option>
                   <option value="devolucao_capital">Devolução de Capital</option>
                   <option value="gasto">Gasto</option>
-                  <option value="investimento">Investimento</option>
+                  <option value="investimento">Investimento (pro patrimônio)</option>
+                  <option value="venda_investimento">Venda de Investimento (volta pro caixa)</option>
                   <option value="perda">Perda/Roubo</option>
                 </select>
               </div>
@@ -374,7 +378,7 @@ export default function AdminFinanceiro() {
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
                     {formData.tipo === 'investimento'
-                      ? 'Investimento nunca entra no lucro (é patrimônio). Caixa da Empresa: sai do caixa. Capital Externo: não sai do caixa nem afeta o lucro.'
+                      ? 'Investimento é caixa separado (patrimônio): nunca entra no lucro. Caixa da Empresa: sai do dinheiro disponível. Capital Externo: não sai do caixa. Só volta pro caixa se vender o investimento.'
                       : 'Caixa da Empresa: afeta o lucro e sai do caixa. Capital Externo: não afeta o lucro nem o caixa.'}
                   </p>
                 </div>

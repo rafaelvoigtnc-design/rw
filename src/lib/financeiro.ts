@@ -7,9 +7,14 @@
 // - Recebido = pago -> valor_total; senão min(sinal_pago, valor_total),
 //   independente de pendente/parcial (sinal lançado conta).
 // - A receber (por locação) = max(0, valor_total - recebido).
-// - Caixa (acumulado geral) = injeção líquida + recebido (todas as válidas)
-//   - gastos - cuidadores das válidas - investimento origem caixa
-//   - perda origem caixa. Investimento/perda de capital externo não sai do caixa.
+// - Em caixa hoje (dinheiro disponível, definição do Rafael 2026-12-21) =
+//   recebido das locações válidas - gastos - cuidadores - perdas do caixa
+//   - transferências do caixa pro investimento (investimento origem caixa)
+//   + venda de investimento que voltou pro caixa.
+//   Investimento é caixa separado (patrimônio): comprar brinquedo sai do
+//   disponível e vira patrimônio; só volta se vender. Capital injetado/
+//   devolvido e patrimônio investido ficam em cards separados, sem misturar
+//   no caixa disponível (devolução reduz o capital dos sócios).
 // - Lucro do período = recebido - gastos - cuidadores - perdas origem caixa.
 //   Investimento nunca entra no lucro; perda externa não afeta lucro nem caixa.
 // - ENTRADA_LOCACAO (legado) é ignorada em todos os totais: o recebido vem da
@@ -223,6 +228,7 @@ export interface CaixaAcumulado {
   gastos: number;
   cuidadores: number;
   investimentosCaixa: number;
+  vendaInvestimento: number;
   perdasCaixa: number;
   investimentos: number;
   perdas: number;
@@ -236,6 +242,7 @@ export function caixaAcumulado(locacoes: any[], transacoes: any[]): CaixaAcumula
   const cuidadores = validas.reduce((s, l) => s + cuidadorValor(l), 0);
   const gastos = somaTransacoes(transacoes, 'gasto');
   const investimentosCaixa = somaTransacoes(transacoes, 'investimento', 'caixa');
+  const vendaInvestimento = somaTransacoes(transacoes, 'venda_investimento');
   const perdasCaixa = somaTransacoes(transacoes, 'perda', 'caixa');
   const investimentos = somaTransacoes(transacoes, 'investimento');
   const perdas = somaTransacoes(transacoes, 'perda');
@@ -244,7 +251,7 @@ export function caixaAcumulado(locacoes: any[], transacoes: any[]): CaixaAcumula
   const injLiq = injecaoBruta - devolucaoCapital;
   return {
     saldoEmCaixa:
-      injLiq + recebidoLocacoes - gastos - cuidadores - investimentosCaixa - perdasCaixa,
+      recebidoLocacoes - gastos - cuidadores - perdasCaixa - investimentosCaixa + vendaInvestimento,
     injecaoLiquida: injLiq,
     injecaoBruta,
     devolucaoCapital,
@@ -252,11 +259,12 @@ export function caixaAcumulado(locacoes: any[], transacoes: any[]): CaixaAcumula
     gastos,
     cuidadores,
     investimentosCaixa,
+    vendaInvestimento,
     perdasCaixa,
     investimentos,
     perdas,
     // Patrimônio investido líquido: tudo que foi investido menos perdas.
-    patrimonioInvestidoLiquido: investimentos - perdas,
+    patrimonioInvestidoLiquido: investimentos - perdas - vendaInvestimento,
   };
 }
 
@@ -266,6 +274,7 @@ export const TIPOS_FINANCEIRO = [
   'devolucao_capital',
   'gasto',
   'investimento',
+  'venda_investimento',
   'perda',
 ] as const;
 
